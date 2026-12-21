@@ -1,0 +1,4 @@
+html { min-width: 320px; min-height: 100%; background: #f5f6f2; }
+body { min-width: 320px; min-height: 100vh; margin: 0; }
+button { -webkit-tap-highlight-color: transparent; }
+#root { min-height: 100vh; }
