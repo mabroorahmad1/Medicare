@@ -42,6 +42,9 @@ python_files = ["test_*.py"]
 line-length = 100
 target-version = "py312"
 
+[tool.ruff.lint]
+ignore = ["BLE001", "S110", "UP040", "SIM117"]
+
 [tool.mypy]
 python_version = "3.12"
 warn_return_any = true

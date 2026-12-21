@@ -1,11 +1,10 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Request, status
-from pymongo.errors import DuplicateKeyError
 
-from app.api.v1.dependencies import AdminUser, CurrentUser, Database, StaffUser, find_provider_for_user
+from app.api.v1.dependencies import AdminUser, Database, StaffUser, find_provider_for_user
 from app.api.v1.schemas import ProviderCreate, ProviderUpdate, ServiceCreate, ServiceUpdate
 from app.core.rate_limit import limiter
 
@@ -22,7 +21,7 @@ def serialize(document: dict[str, Any]) -> dict[str, Any]:
             return [clean(item) for item in value]
         return value
 
-    result = clean({key: value for key, value in document.items() if key != "_id"})
+    result: dict[str, Any] = clean({key: value for key, value in document.items() if key != "_id"})
     result["id"] = str(document["_id"])
     return result
 
@@ -43,7 +42,7 @@ async def list_services(request: Request, db: Database) -> list[dict[str, Any]]:
 @router.post("/admin/services", status_code=status.HTTP_201_CREATED)
 @limiter.limit("30/minute")
 async def create_service(request: Request, body: ServiceCreate, db: Database, _: AdminUser) -> dict[str, Any]:
-    document = {**body.model_dump(), "created_at": datetime.now(timezone.utc), "updated_at": datetime.now(timezone.utc)}
+    document = {**body.model_dump(), "created_at": datetime.now(UTC), "updated_at": datetime.now(UTC)}
     result = await db.services.insert_one(document)
     document["_id"] = result.inserted_id
     return serialize(document)
@@ -56,7 +55,7 @@ async def update_service(request: Request, service_id: str, body: ServiceUpdate,
     update = body.model_dump(exclude_unset=True)
     if not update:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Provide at least one field to update")
-    update["updated_at"] = datetime.now(timezone.utc)
+    update["updated_at"] = datetime.now(UTC)
     document = await db.services.find_one_and_update({"_id": object_id}, {"$set": update}, return_document=True)
     if document is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Service not found")
@@ -89,7 +88,7 @@ async def list_providers(request: Request, db: Database, service_id: str | None 
 @router.post("/admin/providers", status_code=status.HTTP_201_CREATED)
 @limiter.limit("30/minute")
 async def create_provider(request: Request, body: ProviderCreate, db: Database, _: AdminUser) -> dict[str, Any]:
-    document = {**body.model_dump(), "created_at": datetime.now(timezone.utc), "updated_at": datetime.now(timezone.utc)}
+    document = {**body.model_dump(), "created_at": datetime.now(UTC), "updated_at": datetime.now(UTC)}
     result = await db.providers.insert_one(document)
     document["_id"] = result.inserted_id
     return serialize(document)
@@ -101,7 +100,7 @@ async def update_provider(request: Request, provider_id: str, body: ProviderUpda
     update = body.model_dump(exclude_unset=True)
     if not update:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Provide at least one field to update")
-    update["updated_at"] = datetime.now(timezone.utc)
+    update["updated_at"] = datetime.now(UTC)
     document = await db.providers.find_one_and_update(
         {"_id": parse_id(provider_id)}, {"$set": update}, return_document=True
     )

@@ -2,28 +2,27 @@ import asyncio
 import logging
 import os
 import re
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable
 from contextlib import asynccontextmanager
-from uuid import uuid4
-
 from pathlib import Path
+from typing import Any, cast
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from starlette.middleware.base import RequestResponseEndpoint
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pymongo import AsyncMongoClient
 from redis.asyncio import Redis
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.middleware.base import RequestResponseEndpoint
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import ensure_indexes
-from typing import Any, Awaitable, cast
 from app.core.rate_limit import limiter
 from app.workers.outbox_worker import run_outbox_loop
 

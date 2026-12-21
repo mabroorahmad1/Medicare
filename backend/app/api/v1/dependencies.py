@@ -1,7 +1,7 @@
 import hmac
 import re
-from datetime import datetime, timezone
-from typing import Annotated, Any, cast, TypeAlias
+from datetime import UTC, datetime
+from typing import Annotated, Any, TypeAlias, cast
 
 import jwt
 from bson import ObjectId
@@ -64,7 +64,7 @@ async def get_current_user(request: Request, db: Database) -> dict[str, Any]:
     token_iat = payload.get("iat")
     if isinstance(security_updated_at, datetime) and isinstance(token_iat, (int, float)):
         if security_updated_at.tzinfo is None:
-            security_updated_at = security_updated_at.replace(tzinfo=timezone.utc)
+            security_updated_at = security_updated_at.replace(tzinfo=UTC)
         if token_iat + 1 < security_updated_at.timestamp():
             raise HTTPException(
                 status.HTTP_401_UNAUTHORIZED,
@@ -165,7 +165,7 @@ async def find_provider_for_user(db: AsyncDatabase[Any], user: dict[str, Any]) -
             return cast(dict[str, Any], provider)
     # 4. If staff user and still not found, auto-create a provider record for them
     if user.get("role") == "staff":
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         services_cursor = db["services"].find({"is_active": True})
         service_ids = [str(s["_id"]) async for s in services_cursor]
         doc = {

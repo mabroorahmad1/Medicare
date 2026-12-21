@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -6,7 +6,7 @@ from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.v1.dependencies import AdminUser, Database, StaffUser, find_provider_for_user
+from app.api.v1.dependencies import Database, StaffUser, find_provider_for_user
 from app.api.v1.schemas import StrictModel
 from app.core.config import settings
 from app.core.rate_limit import limiter
@@ -48,7 +48,7 @@ def parse_object_id(value: str) -> ObjectId:
 
 
 def localize(day: date, value: time, zone: ZoneInfo) -> datetime:
-    return datetime.combine(day, value, tzinfo=zone).astimezone(timezone.utc)
+    return datetime.combine(day, value, tzinfo=zone).astimezone(UTC)
 
 
 def parse_local_time(value: str | time) -> time:
@@ -95,7 +95,7 @@ async def available_slots(
     service = await db.services.find_one({"_id": service_object_id, "is_active": True})
     if service is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Service not found")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if day < (now + timedelta(hours=settings.min_lead_hours)).astimezone(zone).date():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose a later date")
     if day > (now + timedelta(days=settings.max_horizon_days)).astimezone(zone).date():
@@ -192,11 +192,11 @@ async def save_rule(request: Request, body: WeeklyRule, db: Database, user: Staf
         "provider_id": provider_id,
         "start_local": body.start_local.isoformat(timespec="minutes"),
         "end_local": body.end_local.isoformat(timespec="minutes"),
-        "updated_at": datetime.now(timezone.utc),
+        "updated_at": datetime.now(UTC),
     }
     await db.availability_rules.update_one(
         {"provider_id": {"$in": [provider_id, str(provider_id)]}, "weekday": body.weekday},
-        {"$set": values, "$setOnInsert": {"created_at": datetime.now(timezone.utc)}},
+        {"$set": values, "$setOnInsert": {"created_at": datetime.now(UTC)}},
         upsert=True,
     )
     saved = await db.availability_rules.find_one({"provider_id": {"$in": [provider_id, str(provider_id)]}, "weekday": body.weekday})
@@ -285,7 +285,7 @@ async def add_exception(request: Request, body: AvailabilityException, db: Datab
         "end_local": body.end_local.isoformat(timespec="minutes"),
         "start_utc": start,
         "end_utc": end,
-        "created_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
     }
     result = await db.availability_exceptions.insert_one(document)
     return {

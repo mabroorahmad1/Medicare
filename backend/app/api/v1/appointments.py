@@ -1,12 +1,18 @@
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 from uuid import uuid4
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Request, status
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
-from app.api.v1.dependencies import AdminUser, CurrentUser, Database, StaffUser, find_provider_for_user
+from app.api.v1.dependencies import (
+    AdminUser,
+    CurrentUser,
+    Database,
+    StaffUser,
+    find_provider_for_user,
+)
 from app.api.v1.schemas import AppointmentCancel, AppointmentCreate, AppointmentStatusUpdate
 from app.core.config import settings
 from app.core.rate_limit import limiter
@@ -21,7 +27,7 @@ def serialize(document: dict[str, Any]) -> dict[str, Any]:
             return str(value)
         if isinstance(value, datetime):
             if value.tzinfo is None:
-                value = value.replace(tzinfo=timezone.utc)
+                value = value.replace(tzinfo=UTC)
             return value.isoformat()
         if isinstance(value, dict):
             return {key: clean(item) for key, item in value.items()}
@@ -53,7 +59,7 @@ async def create_appointment(
     db: Database,
     user: CurrentUser,
 ) -> dict[str, Any]:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if body.start_utc < now + timedelta(hours=settings.min_lead_hours):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose a time with more booking notice")
     if body.start_utc > now + timedelta(days=settings.max_horizon_days):
@@ -70,7 +76,7 @@ async def create_appointment(
     if idempotency_key:
         cached = await db.idempotency_keys.find_one({"user_id": user["_id"], "key": idempotency_key})
         if cached and "response" in cached:
-            return cached["response"]
+            return cast(dict[str, Any], cached["response"])
 
     # Layer 1: Distributed Redis Lock on provider + slot to serialize concurrent attempts
     redis = getattr(request.app.state, "redis", None)
@@ -163,7 +169,7 @@ async def create_appointment(
                     slot_end = int(end_utc.timestamp())
                     holds = []
                     while slot_start < slot_end:
-                        slot_time = datetime.fromtimestamp(slot_start, timezone.utc)
+                        slot_time = datetime.fromtimestamp(slot_start, UTC)
                         holds.extend([
                             {"key": f"p:{provider_id}:{slot_start}", "appointment_id": appointment_id, "provider_id": provider_id, "slot_start_utc": slot_time},
                             {"key": f"c:{user['_id']}:{slot_start}", "appointment_id": appointment_id, "customer_id": user["_id"], "slot_start_utc": slot_time},
@@ -252,10 +258,10 @@ async def cancel_appointment(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Appointment not found or cannot be cancelled")
     start_utc = appointment["start_utc"]
     if start_utc.tzinfo is None:
-        start_utc = start_utc.replace(tzinfo=timezone.utc)
-    if start_utc - datetime.now(timezone.utc) < timedelta(hours=settings.cancel_cutoff_hours):
+        start_utc = start_utc.replace(tzinfo=UTC)
+    if start_utc - datetime.now(UTC) < timedelta(hours=settings.cancel_cutoff_hours):
         raise HTTPException(status.HTTP_409_CONFLICT, "This appointment is inside the cancellation cutoff")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with request.app.state.mongo.start_session() as session:
         async with await session.start_transaction():
             changed = await db.appointments.update_one(
@@ -332,7 +338,7 @@ async def update_appointment_status(
     }
     if body.status not in allowed.get(appointment["status"], set()):
         raise HTTPException(status.HTTP_409_CONFLICT, "This status transition is not allowed")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with request.app.state.mongo.start_session() as session:
         async with await session.start_transaction():
             result = await db.appointments.update_one(

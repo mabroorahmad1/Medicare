@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from bson import ObjectId
@@ -20,7 +20,7 @@ def serialize_user(doc: dict[str, Any]) -> dict[str, Any]:
         "full_name": doc["full_name"],
         "role": doc.get("role", "staff"),
         "is_active": doc.get("is_active", True),
-        "created_at": doc.get("created_at", datetime.now(timezone.utc)),
+        "created_at": doc.get("created_at", datetime.now(UTC)),
     }
 
 
@@ -40,7 +40,7 @@ async def list_staff(request: Request, db: Database, _: AdminUser) -> list[dict[
 @router.post("", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 @limiter.limit("30/minute")
 async def create_staff(request: Request, body: StaffCreate, db: Database, _: AdminUser) -> dict[str, Any]:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     document = {
         "email": body.email,
         "full_name": body.full_name,
@@ -94,7 +94,7 @@ async def update_staff(
     set_fields: dict[str, Any] = {
         key: value for key, value in update_data.items() if key != "password"
     }
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if body.password:
         set_fields["password_hash"] = hash_password(body.password)
         set_fields["security_updated_at"] = now

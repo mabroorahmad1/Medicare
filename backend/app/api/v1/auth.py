@@ -1,7 +1,6 @@
-from datetime import datetime, timezone, timedelta
-from typing import Any
-
+from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pymongo.errors import DuplicateKeyError
@@ -63,7 +62,7 @@ async def register(request: Request, response: Response, body: RegisterBody, db:
         "password_hash": hash_password(body.password),
         "role": "customer",
         "is_active": True,
-        "created_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
     }
     try:
         result = await db.users.insert_one(user)
@@ -85,7 +84,7 @@ async def register(request: Request, response: Response, body: RegisterBody, db:
 async def login(request: Request, response: Response, body: LoginBody, db: Database) -> UserPublic:
     client_ip = request.client.host if request.client else "unknown"
     attempt_key = f"login:{body.email}:{client_ip}"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # Brute-force & credential stuffing defense: lock out after 5 consecutive failures
     attempt_record = await db.login_attempts.find_one({"key": attempt_key})
@@ -144,7 +143,7 @@ async def logout(request: Request, response: Response, db: Database) -> None:
     if token:
         await db.revoked_tokens.update_one(
             {"token": token},
-            {"$set": {"token": token, "revoked_at": datetime.now(timezone.utc)}},
+            {"$set": {"token": token, "revoked_at": datetime.now(UTC)}},
             upsert=True,
         )
 

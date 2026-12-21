@@ -1,8 +1,8 @@
 import asyncio
-from datetime import datetime, timezone
+import logging
+from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
-import logging
 from typing import Any
 
 import aiosmtplib
@@ -282,7 +282,7 @@ async def process_outbox_batch(db: AsyncDatabase[Any]) -> int:
         return 0
 
     processed = 0
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     for record in records:
         record_id = record["_id"]

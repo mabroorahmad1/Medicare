@@ -2,8 +2,8 @@ from fastapi import APIRouter
 
 from app.api.v1.appointments import router as appointments_router
 from app.api.v1.auth import router as auth_router
-from app.api.v1.catalogue import router as catalogue_router
 from app.api.v1.availability import router as availability_router
+from app.api.v1.catalogue import router as catalogue_router
 from app.api.v1.staff import router as staff_router
 
 api_router = APIRouter()
